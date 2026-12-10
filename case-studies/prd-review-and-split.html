@@ -49,91 +49,19 @@
       <section id="approach">
         <h2>Approach</h2>
         <p>
-          I asked Claude Code to propose an architecture before any code existed, with two fixed
-          constraints: the intelligence had to come from Claude sub-agents, and the frontend had to
-          be built in Lovable. It explored what I had already built, including my agents, my skill
-          and the token-budget code from the Tariff Advisor, and I approved a plan that keeps Lovable
-          to the screens only. The browser calls one Supabase Edge Function that holds my Anthropic
-          key, runs each sub-agent as its own isolated Claude call, and enforces every limit.
+          The intelligence comes from Claude sub-agents and the screens from Lovable, so the design
+          keeps Lovable to the screens only. The browser calls one Supabase Edge Function that holds
+          my Anthropic key, runs each sub-agent as its own isolated Claude call, and enforces every
+          limit. Claude built and tested that backend first, because it is the part that spends
+          money, then wrote the spec Lovable used to build the screens. Once the screens were done, I
+          pointed them at the live backend and tested the whole flow with real PRDs, which is where
+          most of the learning happened.
         </p>
-        <p>
-          I built and tested that backend first, because it is the part that spends money. Then I
-          wrote a detailed spec for Lovable to build the screens against a mock API. Once the screens
-          were done, I pointed them at the live backend and tested the whole flow with real PRDs,
-          which is where most of the learning happened.
-        </p>
-      </section>
-
-      <section id="approach-steps">
-        <h2>Approach &mdash; step by step</h2>
         <ul>
-          <li>
-            <strong>I chose isolated API calls over the Agent SDK.</strong> Each sub-agent is a
-            separate prompt with its own context, so token use is counted exactly from the API's
-            usage figures, which is what hard caps need.
-          </li>
-          <li>
-            <strong>I reused my existing agents instead of rewriting them.</strong> A script copies
-            the rubric, the improvement loop and the breakdown rules out of my Claude Code agent and
-            skill files, and a test fails if the two ever drift apart.
-          </li>
-          <li>
-            <strong>I stacked the caps and made them absolute.</strong> Per-call and input-size
-            limits sit under per-session, per-visitor and global daily budgets. The budget is
-            reserved before each call and corrected from the real usage afterwards, inside the
-            database, with a spend limit on a dedicated Anthropic workspace as the outer wall.
-          </li>
-          <li>
-            <strong>I moved the sign-off gates out of the prompts and into code.</strong> The server
-            only allows the steps in order and allows one revision of the split, so the flow can't be
-            skipped by a clever request.
-          </li>
-          <li>
-            <strong>I kept visitor data to a minimum.</strong> PRDs are never stored, IP addresses
-            are only used as a daily-changing hash deleted after two days, and the survey writes five
-            1-5 ratings to a Google Sheet.
-          </li>
-          <li>
-            <strong>I checked current documentation before committing to a design.</strong> That
-            changed two decisions. Lovable doesn't deploy backend code from GitHub, so I used my own
-            Supabase project in an EU region instead of Lovable Cloud. Supabase's new API keys aren't
-            JWTs, so the function is public by design and protected by the caps and an allowed-origins
-            list.
-          </li>
-          <li>
-            <strong>I tested the first Lovable draft with a different PRD.</strong> It flagged the
-            right gaps on my sample PRD, but a dog-sitter PRD returned the same findings. The draft
-            was running on the mock data I had asked it to start with, not a real model.
-          </li>
-          <li>
-            <strong>I measured reliability instead of trusting one good run.</strong> On real PRDs the
-            review step failed intermittently, at worst about one run in two, because the model
-            sometimes returned a malformed reply and my validator rejected all of it. I added a repair
-            step for the usual slips, one retry that still goes through the token caps, and an error
-            detail that names the problem without logging anything the visitor wrote. Anthropic's
-            strict tool mode looked like the cleaner fix, but it hid my length limits from the model,
-            which then sometimes ran on until it hit the output cap, so I reverted it.
-          </li>
-          <li>
-            <strong>I let live testing find what unit tests couldn't.</strong> Lovable's editor preview
-            runs on a different domain from the one I had allowed, so the browser silently blocked the
-            API. My own test traffic used up the daily allowance for our shared connection, which I
-            reset by rotating the secret behind the visitor hash. And the API's host sets a Cloudflare
-            security cookie, so I corrected my "no cookies" claim to "none set by the app" and added
-            the disclosure to the spec's privacy notice.
-          </li>
-        </ul>
-      </section>
-
-      <section id="capabilities">
-        <h2>Claude Code capabilities used</h2>
-        <ul>
-          <li><strong>Plan Mode with Explore subagents</strong> &mdash; mapped my existing agents and budget code, then waited for my approval before any file was written.</li>
-          <li><strong>Web search and page fetch</strong> &mdash; checked the current Lovable, Supabase and Anthropic documentation instead of relying on memory.</li>
-          <li><strong>A test-first backend, broken on purpose</strong> &mdash; 154 automated tests run against real SQL in an in-process Postgres, and I deliberately broke the code to confirm the tests fail when they should.</li>
-          <li><strong>Terminal and the Supabase CLI</strong> &mdash; linked the project, applied the migrations, set the secrets from a file it never read, deployed the function, then ran the live function repeatedly to measure reliability and restored its own temporary test limits afterwards.</li>
-          <li><strong>A spec written for another AI tool</strong> &mdash; a screen-by-screen spec and API contract for Lovable, built mock-first so the interface could be judged before any backend existed.</li>
-          <li><strong>Architecture diagram generation</strong> &mdash; produced the diagram below of the request path and where each secret lives.</li>
+          <li><strong>Isolated API calls, not the Agent SDK.</strong> Each sub-agent is a separate prompt with its own context, so token use is counted exactly from the API's usage figures, which is what hard caps need.</li>
+          <li><strong>My existing agents, reused.</strong> A script copies the rubric, the improvement loop and the breakdown rules out of my Claude Code agent and skill files, and a test fails if the two drift apart.</li>
+          <li><strong>Stacked, absolute caps.</strong> Per-call and input-size limits sit under per-session, per-visitor and global daily budgets. Each call's budget is reserved before it runs and corrected from the real usage afterwards, inside the database.</li>
+          <li><strong>Minimal visitor data, public by design.</strong> PRDs are never stored, IP addresses are only used as a daily-changing hash deleted after two days, and the survey writes five 1-5 ratings to a Google Sheet. The browser holds no key: the function is protected by the caps and an allowed-origins list.</li>
         </ul>
       </section>
 
@@ -143,6 +71,51 @@
              width="680" height="540" loading="lazy">
         <figcaption>The request path of the prototype. Only the Edge Function holds secrets, and the browser never talks to Claude directly.</figcaption>
       </figure>
+
+      <section id="how-i-worked-with-claude">
+        <h2>How I worked with Claude</h2>
+
+        <h3>Delegated to Claude</h3>
+        <ul>
+          <li>Building the backend end to end: the Postgres token counters, the Supabase Edge Function, the Google Apps Script for the survey and 154 automated tests.</li>
+          <li>Writing the Lovable spec, covering every screen, the API contract, hard rules and a mock API, so Lovable could build the screens before the backend existed.</li>
+          <li>Deploying and debugging the live service, including running the same real review over and over to measure how often it failed.</li>
+        </ul>
+
+        <h3>Kept with me</h3>
+        <ul>
+          <li>The architecture calls. Claude laid out the options with their trade-offs, and I chose: plain API calls over the Agent SDK, Supabase over Render, and my own Supabase project over Lovable Cloud.</li>
+          <li>Every account and credential. I created the Anthropic workspace and its spend limit, the Supabase project and the Google Sheet, and set and later rotated the keys myself.</li>
+          <li>When to spend and when to ship. I asked for the token caps to be raised while testing and tightened again afterwards, and I approved each pull request before it went live.</li>
+        </ul>
+
+        <h3>How I briefed it</h3>
+        <ul>
+          <li>My first brief set out the user flow step by step, two fixed constraints (Claude sub-agents, a Lovable frontend), absolute daily token caps, and a survey with no free text to avoid GDPR issues. I asked for an architecture, not code.</li>
+          <li>In Plan Mode, Claude explored my existing agents and the Tariff Advisor's budget code and wrote a plan. Nothing was built until I approved it.</li>
+          <li>Lovable got a written spec, not a series of chat prompts, and built against a mock API first, so I could judge the screens before connecting anything real.</li>
+        </ul>
+
+        <h3>How I checked the output</h3>
+        <ul>
+          <li>I tested the first Lovable draft with a second, unrelated PRD about a dog-sitting marketplace. It returned the same findings as my sample PRD, which showed it was running on mock data.</li>
+          <li>When a live review returned an error, I sent it to Claude and asked for a backend fix. It reran the same review against the live service until the cause was visible: the model sometimes returned a malformed reply. After a repair step and one retry, 12 of 12 reviews passed across three different PRDs.</li>
+          <li>Claude broke its own code on purpose to prove the tests would catch it, and previewed every portfolio page change at desktop and mobile width before I approved the pull request.</li>
+        </ul>
+
+        <h3>What I changed after reviewing</h3>
+        <ul>
+          <li>After the mock-data discovery, I had Lovable switch to the live API, then reran the dog-sitter PRD to confirm the findings were specific to it.</li>
+          <li>My privacy notice and spec said the app set no cookies. The browser headers I sent Claude showed a Cloudflare security cookie, so we changed the claim to "no cookies set by the app" and disclosed the remaining cookie in the spec's privacy notice.</li>
+        </ul>
+
+        <h3>Where I limited AI</h3>
+        <ul>
+          <li>Credentials never went through chat. Claude loaded the secrets into Supabase from a file it didn't open. When I typed keys into the wrong file, it moved the file without reading it, and because the values had still appeared in the session, I rotated both keys.</li>
+          <li>The sign-off steps and the one-revision limit are enforced in server code, not by instructions in the prompt, so the model can't be talked past them.</li>
+          <li>The public prototype stops at the Jira link. It only checks the link's format, and never opens it or writes to Jira.</li>
+        </ul>
+      </section>
 
       <section id="outcome">
         <h2>Outcome</h2>
@@ -160,10 +133,9 @@
             before.
           </li>
           <li>
-            Spend and data limits that were tested, not just written. 154 automated tests cover the
-            token caps, the step order and the survey rules. The standing limits are 200,000 tokens a
-            day across all visitors, 100,000 per visitor, 80,000 per session and 10 sessions per
-            visitor per day, with a spend limit on the Anthropic workspace as the outer wall.
+            Spend limits in place. The standing limits are 200,000 tokens a day across all visitors,
+            100,000 per visitor, 80,000 per session and 10 sessions per visitor per day, with a spend
+            limit on the Anthropic workspace as the outer wall.
           </li>
         </ul>
         <p>
