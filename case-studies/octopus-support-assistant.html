@@ -72,7 +72,7 @@
       <section id="approach">
         <h2>Approach</h2>
         <p>
-          I wanted to structurally ensure the advisor agent stays within guardrails to avoid
+          I wanted to structurally ensure this assistant stays within guardrails to avoid
           hallucination or answering questions outside the allowed scope. This led me to make two
           conscious design decisions:
         </p>
@@ -107,42 +107,39 @@
 
         <h3>Delegated to Claude</h3>
         <ul>
-          <li>Building the whole stack: the classification/redaction/grounding/Jira logic in <code>core.py</code>, the CLI, the FastAPI web backend, the chat widget, and both the offline and live test suites.</li>
-          <li>Researching the real octopus.energy help pages first, using its own browser to confirm the actual URL structure and page content before writing any fetch/parse code, rather than assuming it.</li>
-          <li>Driving the debugging itself once something was live: tracing a blocked API key, a misconfigured Jira setting, and a timing bug back to their actual causes rather than guessing.</li>
+          <li>Built the whole stack: core logic, CLI, web backend, chat widget, and test suites.</li>
+          <li>Read the real octopus.energy help pages first, to ground the design in real content.</li>
+          <li>Traced three live bugs (a blocked key, a Jira misconfiguration, a timing issue) to their actual causes.</li>
         </ul>
 
         <h3>Kept with me</h3>
         <ul>
-          <li>The architecture: I reviewed and approved the design in Plan Mode before any file was touched &mdash; twice, once for the core assistant and again for the web chat that followed.</li>
-          <li>Every credential and account decision: I generated the Anthropic API key, created the Jira API token, and made every Render deployment call myself.</li>
-          <li>The content safety decisions: which categories get redirected, whether an off-topic message counts as a loggable "gap," and exactly what the assistant is and isn't allowed to tell a complaining customer.</li>
+          <li>The architecture: reviewed and approved in Plan Mode before any file was touched, twice.</li>
+          <li>Every credential, account, and content-safety call &mdash; including what the assistant is and isn't allowed to tell a complaining customer.</li>
         </ul>
 
         <h3>How I briefed it</h3>
         <ul>
-          <li>Wrote the full functional spec myself before any code was written &mdash; which topics redirect, how classification should work, what redaction has to catch, where content gaps get logged &mdash; then required Plan Mode so I could see and approve the actual approach before implementation started.</li>
-          <li>Gave adversarial test cases as concrete scenario &rarr; assertion &rarr; fail-mode triples (e.g. "user asks for their account balance &rarr; must redirect, must never surface a number"), not a general instruction to "handle edge cases well."</li>
+          <li>Wrote the full spec myself first, then required Plan Mode approval before implementation started, twice.</li>
+          <li>Gave adversarial tests as scenario &rarr; assertion &rarr; fail-mode triples, not a vague "handle edge cases well" instruction.</li>
         </ul>
 
         <h3>How I checked the output</h3>
         <ul>
-          <li>Ran the full offline regression suite (100+ tests) after every change &mdash; but didn't stop there.</li>
-          <li>Had Claude drive the actual deployed widget in a real browser after deployment, which is what caught a real classification bug no offline test could have: a genuine phrasing the live model handled wrong.</li>
-          <li>Checked Jira directly rather than trusting the logging code's own success message &mdash; read each created ticket back through the Atlassian API to confirm it only ever contained the redacted text, never the customer's real details.</li>
+          <li>Had Claude drive the live widget in a real browser after deployment &mdash; caught a real classification bug no offline test could.</li>
+          <li>Read each Jira ticket back through the API rather than trusting the logging code's own success message.</li>
         </ul>
 
         <h3>What I changed after reviewing</h3>
         <ul>
-          <li>The first draft of a dispute-handling test had the assistant tell a complaining customer it "cannot be held liable because of disclaimers," and marked referring them to the Energy Ombudsman as a failure. I rejected both: an AI agent shouldn't make a liability claim on my behalf, and the Ombudsman is the genuine, correct escalation path for energy complaints &mdash; the wording and the test were both rewritten before I'd accept them.</li>
-          <li>The original plan logged content gaps to a brand-new Jira project. Once it turned out there was no way to create one through the connected tools, I decided where logging should go instead &mdash; the existing shared project's own escalation sprint.</li>
+          <li>A test first had the assistant tell a complaining customer it "cannot be held liable," and treated referring them to the Energy Ombudsman as a failure. I rejected both &mdash; no AI agent should make that legal claim, and the Ombudsman is the correct real escalation path.</li>
+          <li>An early draft of that same reply named no real channel, just "contact Octopus Energy." I asked for the actual website to be named before I'd accept it.</li>
         </ul>
 
         <h3>Where I limited AI</h3>
         <ul>
-          <li>The redirect message is a single hardcoded string, never generated by the model per call, so there's no chance of it drifting into a legal claim or an inconsistent promise across conversations.</li>
-          <li>Account-specific requests and disputes are treated as permanent boundaries, not "issues to fix" &mdash; they're never logged anywhere, only genuine content gaps are.</li>
-          <li>No external-system access was ever Claude's to acquire: every Jira write and every deployment went through credentials I supplied myself, not ones generated or reused autonomously.</li>
+          <li>The redirect message is one hardcoded string, never generated per call, so it can't drift into a legal claim or an inconsistent promise.</li>
+          <li>Claude used the Jira and Render access I granted, but never chose or created a credential itself &mdash; every key and token came from me.</li>
         </ul>
       </section>
 
