@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PRD to Jira : public prototype &mdash; Guillaume Goujon</title>
+  <title>PRD to Jira: public prototype &mdash; Guillaume Goujon</title>
   <meta name="description" content="Case study: a public prototype that reviews a PRD and proposes a Jira breakdown, built with Claude Code, a Lovable frontend and a Supabase backend with hard AI spend caps.">
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="stylesheet" href="../styles.css?v=4">
@@ -27,7 +27,7 @@
     <article class="case-study">
       <a class="back-link" href="../index.html">&larr; Back to all case studies</a>
 
-      <h1>PRD to Jira : public prototype</h1>
+      <h1>PRD to Jira: public prototype</h1>
 
       <section id="problem">
         <h2>Problem</h2>
@@ -77,43 +77,38 @@
 
         <h3>Delegated to Claude</h3>
         <ul>
-          <li>Building the backend end to end: the Postgres token counters, the Supabase Edge Function, the Google Apps Script for the survey and 154 automated tests.</li>
-          <li>Writing the Lovable spec, covering every screen, the API contract, hard rules and a mock API, so Lovable could build the screens before the backend existed.</li>
-          <li>Deploying and debugging the live service, including running the same real review over and over to measure how often it failed.</li>
+          <li>Building the backend end to end: the Postgres token counters, the Supabase Edge Function, the survey's Google Apps Script and 154 automated tests.</li>
+          <li>Writing the Lovable spec, so Lovable could build every screen against a mock API before the backend existed.</li>
         </ul>
 
         <h3>Kept with me</h3>
         <ul>
-          <li>The architecture calls. Claude laid out the options with their trade-offs, and I chose: plain API calls over the Agent SDK, Supabase over Render, and my own Supabase project over Lovable Cloud.</li>
-          <li>Every account and credential. I created the Anthropic workspace and its spend limit, the Supabase project and the Google Sheet, and set and later rotated the keys myself.</li>
-          <li>When to spend and when to ship. I asked for the token caps to be raised while testing and tightened again afterwards, and I approved each pull request before it went live.</li>
+          <li>Every account and credential: the Anthropic workspace and its spend limit, the Supabase project, the Google Sheet and their keys.</li>
+          <li>When to spend and when to ship. I asked for the token caps to be raised for testing and tightened afterwards, and approved each pull request before it went live.</li>
         </ul>
 
         <h3>How I briefed it</h3>
         <ul>
-          <li>My first brief set out the user flow step by step, two fixed constraints (Claude sub-agents, a Lovable frontend), absolute daily token caps, and a survey with no free text to avoid GDPR issues. I asked for an architecture, not code.</li>
-          <li>In Plan Mode, Claude explored my existing agents and the Tariff Advisor's budget code and wrote a plan. Nothing was built until I approved it.</li>
-          <li>Lovable got a written spec, not a series of chat prompts, and built against a mock API first, so I could judge the screens before connecting anything real.</li>
+          <li>My first brief set out the user flow step by step, two fixed constraints (Claude sub-agents, a Lovable frontend), absolute daily token caps and a survey with no free text, for GDPR. I asked for an architecture, not code.</li>
+          <li>I required Plan Mode: nothing was built until I had approved the plan.</li>
         </ul>
 
         <h3>How I checked the output</h3>
         <ul>
-          <li>I tested the first Lovable draft with a second, unrelated PRD about a dog-sitting marketplace. It returned the same findings as my sample PRD, which showed it was running on mock data.</li>
-          <li>When a live review returned an error, I sent it to Claude and asked for a backend fix. It reran the same review against the live service until the cause was visible: the model sometimes returned a malformed reply. After a repair step and one retry, 12 of 12 reviews passed across three different PRDs.</li>
-          <li>Claude broke its own code on purpose to prove the tests would catch it, and previewed every portfolio page change at desktop and mobile width before I approved the pull request.</li>
+          <li>I tested the first Lovable draft with an unrelated dog-sitting PRD. It returned the same findings as my sample PRD, so it was still running on mock data.</li>
+          <li>When a live review failed, I asked for a backend fix and had Claude rerun the same real review until the cause showed: the model sometimes returned malformed replies.</li>
         </ul>
 
         <h3>What I changed after reviewing</h3>
         <ul>
-          <li>After the mock-data discovery, I had Lovable switch to the live API, then reran the dog-sitter PRD to confirm the findings were specific to it.</li>
-          <li>My privacy notice and spec said the app set no cookies. The browser headers I sent Claude showed a Cloudflare security cookie, so we changed the claim to "no cookies set by the app" and disclosed the remaining cookie in the spec's privacy notice.</li>
+          <li>I questioned the assumption that Lovable would host the backend. The current docs showed Lovable can't deploy backend code from GitHub, so I chose my own Supabase project in an EU region over Lovable Cloud.</li>
+          <li>My privacy notice said the app set no cookies. Browser headers showed a Cloudflare security cookie, so the claim became "no cookies set by the app", with the remaining cookie disclosed in the spec.</li>
         </ul>
 
         <h3>Where I limited AI</h3>
         <ul>
-          <li>Credentials never went through chat. Claude loaded the secrets into Supabase from a file it didn't open. When I typed keys into the wrong file, it moved the file without reading it, and because the values had still appeared in the session, I rotated both keys.</li>
-          <li>The sign-off steps and the one-revision limit are enforced in server code, not by instructions in the prompt, so the model can't be talked past them.</li>
-          <li>The public prototype stops at the Jira link. It only checks the link's format, and never opens it or writes to Jira.</li>
+          <li>I kept credentials out of chat by design. One slip exposed two keys, so I rotated both.</li>
+          <li>The sign-off steps and the one-revision limit are enforced in server code, not by prompt instructions, so the model can't be talked past them.</li>
         </ul>
       </section>
 
