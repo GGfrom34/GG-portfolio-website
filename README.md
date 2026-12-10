@@ -22,7 +22,7 @@ Plain HTML/CSS/JS, no build step, no framework — deployed straight from
 
 ## Case studies
 
-- [Octopus Tariff Advisor](https://ggfrom34.github.io/GG-portfolio-website/case-studies/octopus-tariff-advisor.html) — an AI agent providing information support for UK homeowners, with a live chat demo.
+- [Utility Tariff Estimates](https://ggfrom34.github.io/GG-portfolio-website/case-studies/utility-tariff-estimates.html) — an AI agent providing information support for UK homeowners, with a live chat demo.
 - [AI customer support live chat](https://ggfrom34.github.io/GG-portfolio-website/case-studies/octopus-support-assistant.html) — an independent, unofficial customer-support chat assistant that only answers from real, live-fetched help pages, with a live chat demo.
 - [PRD to Jira Workflow](https://ggfrom34.github.io/GG-portfolio-website/case-studies/prd-to-jira-workflow.html) — a two-agent, human-gated workflow that turns a PRD into a structured Jira Epic and issues.
 - [Building this site](https://ggfrom34.github.io/GG-portfolio-website/case-studies/building-this-site.html) — a meta case study on how this site itself was built with Claude Code.
