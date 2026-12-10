@@ -129,7 +129,8 @@
           </li>
           <li>
             <strong>I called the trade-offs, every time one came up.</strong> Free Render tier and
-            its caveats vs. a paid plan, a lightweight keep-alive ping vs. a database migration, a
+            its caveats vs. a paid plan, a lightweight keep-alive ping vs. a database migration (I
+            chose the ping, and it later didn't hold up), a
             plain reminder vs. full API automation for a scheduled change, one combined commit vs.
             splitting a tangled working tree in two &mdash; each was a decision I made after being
             given the actual options, not a default Claude Code picked on its own.
@@ -164,9 +165,14 @@
             without a single line of tariff logic duplicated between them.
           </li>
           <li>
-            Guardrails that were actually tested against their own edge cases, not just written and
-            assumed correct: a persisted per-visitor and global daily token budget, a rate limit, and
-            a keep-alive workflow that closes a real bypass discovered during testing.
+            Guardrails that were tested against their own edge cases, not just written and assumed
+            correct: a persisted per-visitor and global daily token budget and a rate limit. Testing
+            also exposed a real bypass, and my first fix didn't hold. On Render's free tier the budget
+            file is wiped whenever the instance spins down, and the keep-alive workflow I added to
+            prevent that turned out to run far too rarely to keep it awake, so I have removed it. The
+            daily cap on this demo is therefore not absolute. The proper fix is to keep the counters
+            in a database, which is what I did in the
+            <a href="prd-review-and-split.html">PRD to Jira public prototype</a>.
           </li>
           <li>
             Two genuine bugs found and fixed through live testing rather than in a vacuum &mdash; a
