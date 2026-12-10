@@ -1,0 +1,194 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Utility Tariff Estimates &mdash; Guillaume Goujon</title>
+  <meta name="description" content="Case study: an AI agent providing information support for UK homeowners.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="stylesheet" href="../styles.css?v=4">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-icon">
+      <img src="../favicon.svg" alt="GG logo" width="40" height="40">
+    </div>
+    <div class="header-inner">
+      <a class="home-link" href="../index.html">
+        <img src="../profile.webp" alt="Guillaume Goujon" class="profile-photo" width="44" height="44">
+      </a>
+      <div class="header-links">
+        <a href="https://www.linkedin.com/in/guillaumegoujon/" id="linkedin-link" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <article class="case-study">
+      <a class="back-link" href="../index.html">&larr; Back to all case studies</a>
+
+      <h1>Utility Tariff Estimates</h1>
+
+      <section id="ask-the-advisor" class="advisor-widget">
+        <h2>Live demo</h2>
+        <p class="advisor-disclaimer">
+          A live demo of the agent described below. Informational only &mdash; not financial or
+          regulated switching advice, and not affiliated with Octopus Energy. Your messages are
+          sent to a small backend service to generate a reply and are not stored beyond this
+          conversation.
+        </p>
+        <div class="advisor-chat" id="advisor-chat" aria-live="polite"></div>
+        <form id="advisor-form" class="advisor-form">
+          <label for="advisor-input" class="sr-only">Your message</label>
+          <textarea id="advisor-input" rows="3" autocomplete="off" maxlength="1000" required
+                    placeholder="e.g. My house consumes about 4,500 kWh a year. I have solar panels on my roof and I charge my EV daily. What would each tariff cost me?"></textarea>
+          <button type="submit">Send</button>
+        </form>
+        <button type="button" id="advisor-reset" class="advisor-reset">New conversation</button>
+      </section>
+
+      <section id="problem">
+        <h2>Problem</h2>
+        <p>
+          Octopus Energy sells seven-odd household electricity tariffs (Flexible, Agile, Go, Cosy,
+          Intelligent Octopus Go, Outgoing, Agile Outgoing), and which one is actually cheapest
+          depends on a combination of things a generic comparison table can't capture: whether you
+          have solar panels, whether your EV charges overnight or whenever you happen to plug in,
+          whether a home battery can arbitrage price swings. Getting this right means reasoning
+          about the mechanics &mdash; not just looking up a flat rate.
+        </p>
+        <p>
+          I wanted a tool that answers immediately from whatever a visitor happens to say first,
+          states plainly which assumptions the answer rests on, and only then asks for the specific
+          details that would sharpen it &mdash; rather than a form to fill in before it will say
+          anything at all. And I wanted that agent reachable by anyone visiting this site, not
+          locked inside my own Claude Code session.
+        </p>
+      </section>
+
+      <section id="approach">
+        <h2>Approach</h2>
+        <p>
+          I built this in layers on purpose, and kept it that way as I added to it. A
+          dependency-free Python engine (<code>core.py</code>) does all the reasoning &mdash;
+          simulating a representative day of energy flows against each tariff's actual prices,
+          with a fresh simulation per candidate rather than one fixed usage profile re-priced
+          across each product, since a battery or a smart EV charger behaves differently on a flat
+          rate than it does on Agile &mdash; and I insisted that engine stay completely ignorant of
+          any interface. That's the constraint that let me add a CLI, then an MCP server for Claude
+          Desktop/Code, then the public web chat below, each as a thin adapter with no tariff logic
+          of its own, all three sharing one "answer first, then offer to refine" behavioural contract
+          instead of each reinventing it.
+        </p>
+        <p>
+          For the web chat specifically, I treated "public and unauthenticated" as the actual design
+          constraint, not an afterthought: anyone on the internet can reach it, which shaped every
+          guardrail described below.
+        </p>
+      </section>
+
+      <section id="how-i-worked-with-claude">
+        <h2>How I worked with Claude</h2>
+
+        <h3>Delegated to Claude</h3>
+        <ul>
+          <li>Building the engine, its three front ends and the 176 automated tests behind them.</li>
+          <li>Adding Intelligent Octopus Go end to end, from its live product code to tests and docs.</li>
+        </ul>
+
+        <h3>Kept with me</h3>
+        <ul>
+          <li>The architecture: Claude laid out three options with trade-offs, I chose, and nothing was built until I approved the plan.</li>
+          <li>Every account, key and spend limit, and the hosting tier: free Render over a paid plan.</li>
+        </ul>
+
+        <h3>How I briefed it</h3>
+        <ul>
+          <li>For the original build, two rules came first: the engine knows nothing about any interface, and every front end follows one &ldquo;answer first, then refine&rdquo; contract.</li>
+          <li>For a new tariff, my brief is one line. A skill I built with Claude holds the rest: the six places in the code that must change together, and how to classify the tariff first.</li>
+        </ul>
+
+        <h3>How I checked the output</h3>
+        <ul>
+          <li>I tested the live chat and found two bugs (see Outcome). I asked for root causes, not guesses, and each fix got a test proven to fail without it.</li>
+          <li>The skill requires a check against Octopus's live API. For Intelligent Octopus Go, it caught what the plan missed: its rates sit in a different part of the API.</li>
+        </ul>
+
+        <h3>What I changed after reviewing</h3>
+        <ul>
+          <li>The first plan only capped spend per visitor. I asked for a ceiling across all visitors and set it: 10,000 tokens a day.</li>
+          <li>The keep-alive workflow I added ran too rarely to work, so I removed it rather than keep a safeguard in name only (see Outcome).</li>
+        </ul>
+
+        <h3>Where I limited AI</h3>
+        <ul>
+          <li><strong>My workflow:</strong> changes reach the live site only through pull requests I merge.</li>
+          <li><strong>The build:</strong> spend limits live in server code, not prompt instructions (though not absolute on the free tier).</li>
+          <li><strong>The product:</strong> the tool gives estimates, not advice, states its assumptions, and sends people to octopus.energy before switching.</li>
+        </ul>
+      </section>
+
+      <figure class="case-study-figure">
+        <img src="../images/octopus-tariff-advisor-web-chat-architecture.svg"
+             alt="Architecture diagram of the live web chat demo: you ask a question in the chat widget on this page, which calls a web chat server hosted on Render. The server enforces guardrails and talks to Claude over the Anthropic API in a tool-use loop; when Claude calls a tool, the same shared tariff engine (core.py) runs and fetches live rates from the public Octopus Energy API."
+             width="680" height="470" loading="lazy">
+        <figcaption>How the live chat demo above actually works, end to end.</figcaption>
+      </figure>
+
+      <section id="outcome">
+        <h2>Outcome</h2>
+        <ul>
+          <li>
+            A working, publicly hosted chat agent, embedded live at the top of this page &mdash; the same
+            estimation engine now sits behind three independent interfaces (CLI, MCP, web chat)
+            without a single line of tariff logic duplicated between them.
+          </li>
+          <li>
+            Guardrails that were tested against their own edge cases, not just written and assumed
+            correct: a persisted per-visitor and global daily token budget and a rate limit. Testing
+            also exposed a real bypass, and my first fix didn't hold. On Render's free tier the budget
+            file is wiped whenever the instance spins down, and the keep-alive workflow I added to
+            prevent that turned out to run far too rarely to keep it awake, so I have removed it. The
+            daily cap on this demo is therefore not absolute. The proper fix is to keep the counters
+            in a database, which is what I did in the
+            <a href="prd-review-and-split.html">PRD to Jira public prototype</a>.
+          </li>
+          <li>
+            Two genuine bugs found and fixed through live testing rather than in a vacuum &mdash; a
+            token-truncation issue that silently broke the "answer first, then refine" flow, and a
+            follow-up-message failure traced to a specific SDK serialisation detail &mdash; both
+            locked in with regression tests, not just patched and forgotten.
+          </li>
+        </ul>
+      </section>
+
+      <section id="demo-screenshots">
+        <h2>Demo screenshots</h2>
+
+        <figure class="case-study-figure">
+          <img src="../images/octopus-tariff-advisor-solar-ev-recommendation.png"
+               alt="A real exchange with the live demo above: a user describes a Manchester (M1 1AJ) property with 2,000 kWh annual usage including 1,000 kWh of off-peak-only EV charging and solar panels, and the agent estimates that Intelligent Octopus Go for import, paired with Agile Outgoing for export, comes out cheapest, at a net annual cost of about -£13/yr (roughly breakeven once solar export income is counted), plus the rates behind that estimate, a runner-up option, and caveats about the fixed-term contract and peak rates."
+               width="620" height="903" loading="lazy">
+          <figcaption>A real conversation with the live demo above &mdash; a Manchester household with solar panels and off-peak EV charging getting its cost estimate.</figcaption>
+        </figure>
+      </section>
+
+      <section id="repo">
+        <h2>Repository</h2>
+        <p><a href="https://github.com/GGfrom34/GG-portfolio-website/tree/main/tariff-advisor" target="_blank" rel="noopener noreferrer">View the GitHub repo</a></p>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>&copy; 2026 Guillaume Goujon</span>
+      <div class="footer-links">
+        <a href="https://www.linkedin.com/in/guillaumegoujon/" id="linkedin-link-footer" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="tariff-advisor-widget.js?v=6" defer></script>
+</body>
+</html>

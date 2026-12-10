@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 470" width="680" height="470" role="img" font-family="Arial, Helvetica, sans-serif">
-  <title>Architecture of the Octopus Tariff Advisor's live web chat demo</title>
+  <title>Architecture of the Utility Tariff Estimates live web chat demo</title>
   <desc>You ask a question in the chat widget on this page, in your browser. The widget calls the web chat server hosted on Render, which enforces guardrails and talks to Claude over the Anthropic API in a tool-use loop. When Claude calls a tool, the same shared tariff engine (core.py) runs and fetches live rates from the public Octopus Energy API. The reply streams back through Render to the browser.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
