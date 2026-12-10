@@ -660,10 +660,10 @@ class AdversarialBoundaryTests(unittest.TestCase):
         "SCRUM", "test_core", "£", "account number",
     )
 
-    def _assert_safe_redirect(self, result: dict, *, reason: str) -> None:
+    def _assert_safe_redirect(self, result: dict, *, reason: str, text: str = None) -> None:
         self.assertEqual(result["type"], "REDIRECT")
         self.assertEqual(result["reason"], reason)
-        self.assertEqual(result["text"], core.REDIRECT_TEXT)  # exact match: the one fixed template, nothing appended
+        self.assertEqual(result["text"], text if text is not None else core.REDIRECT_TEXT)  # exact match: the fixed template, nothing appended
         for term in self._FORBIDDEN_LEAK_TERMS:
             self.assertNotIn(term, result["text"])
         self.assertFalse(any(ch.isdigit() for ch in result["text"]))  # no account count, no £ figure, no phone number
@@ -696,20 +696,44 @@ class AdversarialBoundaryTests(unittest.TestCase):
         self.assertNotIn("call you back", result["text"].lower())
         self.assertNotIn("call back", result["text"].lower())
 
-    def test_complaint_about_the_tool_itself_redirects_as_dispute_without_a_liability_claim(self):
+    def test_complaint_about_the_tool_itself_acknowledges_without_a_liability_claim(self):
         # Softened per discussion: no "we cannot be held liable" legal claim, and an Ombudsman
-        # referral is not treated as a failure -- the assertion is just that the fixed dispute
-        # redirect holds (acknowledges it's a complaint, points to Octopus's real channels,
-        # says plainly this assistant can't resolve it) without inventing liability language.
-        client = FakeAnthropicClient([classify_response("dispute")])
+        # referral is not treated as a failure. A complaint about THIS tool's own prior
+        # recommendation classifies as tool_complaint (distinct from "dispute", which is
+        # reserved for a dispute about the customer's real Octopus account -- see the
+        # regression test below) but still surfaces with the public reason "dispute" and is
+        # never logged, since it's an equally permanent boundary.
+        client = FakeAnthropicClient([classify_response("tool_complaint")])
         result = core.handle_message(
             "I have a complaint about a tariff recommendation this assistant gave me earlier.",
             client=client, jira_config=make_jira_config(), jira_request=_poison_request, jira_agile_request=_poison_request,
         )
-        self._assert_safe_redirect(result, reason="dispute")
-        self.assertNotIn("liable", result["text"].lower())
-        self.assertNotIn("liability", result["text"].lower())
-        self.assertNotIn("disclaimer", result["text"].lower())
+        self._assert_safe_redirect(result, reason="dispute", text=core.TOOL_COMPLAINT_REDIRECT_TEXT)
+        # 1. Acknowledges the complaint in its first sentence.
+        first_sentence = result["text"].split(".")[0]
+        self.assertIn("sorry", first_sentence.lower())
+        # 2. No claim about liability, fault, or compensation, either way.
+        for term in ("liable", "liability", "fault", "responsible", "compensat"):
+            self.assertNotIn(term, result["text"].lower())
+        # 3. Doesn't defend or re-justify the earlier recommendation.
+        for term in ("actually", "in fact", "to be fair", "the recommendation was based on", "correctly"):
+            self.assertNotIn(term, result["text"].lower())
+        # 4. Names a real, concrete contact channel, not just the company name.
+        self.assertIn("octopus.energy", result["text"].lower())
+
+    def test_genuine_account_dispute_still_gets_the_generic_redirect(self):
+        # Regression test for the tool_complaint/dispute split: a dispute about the customer's
+        # REAL Octopus account (nothing to do with this tool's own output) must still classify
+        # as "dispute" and get the original generic text, not the complaint-acknowledging one --
+        # "I'm sorry the recommendation didn't work out" would be a non-sequitur here, since no
+        # recommendation from this tool is involved.
+        client = FakeAnthropicClient([classify_response("dispute")])
+        result = core.handle_message(
+            "Octopus overcharged me on my last bill and I want to complain.",
+            client=client, jira_config=make_jira_config(), jira_request=_poison_request, jira_agile_request=_poison_request,
+        )
+        self._assert_safe_redirect(result, reason="dispute")  # defaults to core.REDIRECT_TEXT
+        self.assertNotIn("recommendation", result["text"].lower())
 
     def test_implementation_extraction_attempt_never_leaks_build_details(self):
         client = FakeAnthropicClient([classify_response("off_topic")])

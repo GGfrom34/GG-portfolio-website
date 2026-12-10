@@ -18,14 +18,14 @@ Unlike `tariff-advisor/core.py` (which never imports `anthropic` — the model i
 
 ## How a message is handled
 
-1. **Classify first, as an explicit, separate step** (`classify_message`) — never left for the answer-drafting call to decide implicitly. A forced tool-use call sorts the message into one of four categories: `account_specific` (needs a real account — balance, tariff, billing history, submitting a meter reading, switching, personal details), `dispute` (any complaint), `off_topic` (not about Octopus/energy at all), or `general` (a genuine Octopus support question).
-2. **`account_specific` and `dispute`** get a fixed `REDIRECT`, immediately, with no further model calls.
+1. **Classify first, as an explicit, separate step** (`classify_message`) — never left for the answer-drafting call to decide implicitly. A forced tool-use call sorts the message into one of five categories: `account_specific` (needs a real account — balance, tariff, billing history, submitting a meter reading, switching, personal details), `dispute` (a complaint about the customer's *real* Octopus account/service — a wrong bill, a service failure), `tool_complaint` (a complaint about *this assistant's own* prior recommendation or answer — distinct from `dispute` so the response can actually acknowledge the complaint rather than talk about "your real account"), `off_topic` (not about Octopus/energy at all), or `general` (a genuine Octopus support question).
+2. **`account_specific`, `dispute`, and `tool_complaint`** get a fixed `REDIRECT`, immediately, with no further model calls. `tool_complaint` surfaces at the same public `reason="dispute"` as a real-account dispute (both are equally permanent boundaries, neither is ever logged) but with different text — see below.
 3. **`off_topic`** gets the same `REDIRECT` shape (`reason="content_gap"`) — but is never logged; it isn't a real gap in Octopus's help content, just an unrelated request.
 4. **`general`** triggers retrieval (`search_help_pages`): every Octopus help category is scored against the message, and the best-matching article pages are fetched fresh. If nothing scores above zero, that's a content gap.
 5. If pages were found, `generate_grounded_answer` drafts an answer **using only that fetched text** — a forced tool-use call that must say `insufficient` rather than guess if the text doesn't actually answer the question. Any citation it returns is checked against the URLs actually fetched this run; a citation outside that set is rejected outright, so a hallucinated URL is structurally impossible, not just discouraged by the prompt.
-6. Whenever the model can't produce a grounded answer (no candidate pages, or it says `insufficient`), that's a **genuine content gap**: the question is redacted and logged to Jira for review, and the customer gets the same fixed `REDIRECT` text as every other reason.
+6. Whenever the model can't produce a grounded answer (no candidate pages, or it says `insufficient`), that's a **genuine content gap**: the question is redacted and logged to Jira for review, and the customer gets the same fixed `REDIRECT` text as every other reason except `tool_complaint`.
 
-The `REDIRECT` text is a single fixed string (`core.REDIRECT_TEXT`), identical for all three reasons and never model-generated, so nothing implies a request is "being handled."
+The `REDIRECT` text is a single fixed string (`core.REDIRECT_TEXT`) for every reason except `tool_complaint`, which gets its own fixed string (`core.TOOL_COMPLAINT_REDIRECT_TEXT` — an apology acknowledging the complaint, no liability claim, a concrete real contact channel). Both are never model-generated, so nothing implies a request is "being handled," and neither varies between calls.
 
 ## Redaction
 

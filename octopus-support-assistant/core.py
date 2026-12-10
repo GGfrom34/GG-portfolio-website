@@ -83,8 +83,9 @@ CATEGORY_INDEX_TTL_S = 3600.0  # category listings change rarely; avoids refetch
 JIRA_API_VERSION = "3"
 JIRA_ISSUE_TYPE = "Task"  # confirmed available on the shared SCRUM project's issue-type scheme
 
-# One fixed message for every REDIRECT, regardless of reason. Never model-generated
-# and never interpolated with the reason, so nothing implies the request is "being
+# One fixed message for account_specific/off_topic REDIRECTs and for a dispute
+# about the customer's real Octopus account/service. Never model-generated and
+# never interpolated with the reason, so nothing implies the request is "being
 # handled" and the framing can't drift between calls.
 REDIRECT_TEXT = (
     "I'm an independent, unofficial demo assistant and I don't have access to any "
@@ -95,6 +96,19 @@ REDIRECT_TEXT = (
     "is a dispute or complaint, please raise it with Octopus Energy directly too; "
     "this assistant cannot help resolve it. This assistant is not affiliated with, "
     "endorsed by, or operated by Octopus Energy."
+)
+
+# A second fixed message, used only for a complaint about THIS tool's own prior
+# recommendation/answer (not a dispute about the customer's real Octopus account,
+# which still gets REDIRECT_TEXT above). Acknowledges the complaint without a
+# liability/fault/compensation claim either way, doesn't re-justify the earlier
+# recommendation, and names a concrete real channel. Also never model-generated.
+TOOL_COMPLAINT_REDIRECT_TEXT = (
+    "I'm sorry the recommendation didn't work out for you. As explained in the "
+    "disclaimer, this AI demo tool is not affiliated with, endorsed by, or "
+    "operated by Octopus Energy, and has no access to any real Octopus account. "
+    "Please contact Octopus Energy directly via their website (octopus.energy) "
+    "or app if you are one of their customers."
 )
 
 
@@ -144,7 +158,7 @@ class HelpCorpus:
 # JSON-serialisable so any interface can persist/replay it.
 Turn = Mapping[str, str]
 
-CLASSIFICATION_CATEGORIES = ("account_specific", "dispute", "off_topic", "general")
+CLASSIFICATION_CATEGORIES = ("account_specific", "dispute", "tool_complaint", "off_topic", "general")
 
 
 @dataclass
@@ -167,7 +181,7 @@ class GroundedAnswer:
 
 @dataclass
 class Redirect:
-    reason: str  # "account_specific" | "dispute" | "content_gap"
+    reason: str  # "account_specific" | "dispute" | "content_gap" (tool_complaint's public shape is also "dispute", with a different text)
     text: str = REDIRECT_TEXT
     type: str = "REDIRECT"
 
@@ -487,8 +501,15 @@ CLASSIFY_SYSTEM_PROMPT = (
     "tools, the same as an explicit request would. Contrast this with a genuinely "
     "general topic like 'how do I read my meter's display', which is not tied to "
     "an account action and can be 'general' instead.\n"
-    "- dispute: a complaint or dispute of any kind (a bill is wrong, a charge is "
-    "disputed, a service failure, wanting to escalate or complain).\n"
+    "- dispute: a complaint or dispute about the customer's REAL Octopus account or "
+    "service (a bill is wrong, a charge is disputed, a service failure) -- NOT a "
+    "complaint about this assistant's own prior answer or recommendation; that is "
+    "tool_complaint instead.\n"
+    "- tool_complaint: the customer is complaining specifically about a "
+    "recommendation, answer, or piece of advice THIS ASSISTANT itself gave earlier "
+    "in the conversation (e.g. 'your tariff recommendation was wrong', 'the advice "
+    "you gave me didn't work out', 'I'm unhappy with what this tool told me'). This "
+    "is about the assistant's own output, not the customer's real Octopus account.\n"
     "- off_topic: not about Octopus Energy or household gas/electricity supply "
     "at all (e.g. small talk, unrelated requests, general knowledge questions).\n"
     "- general: a genuine, general Octopus Energy / energy-supply support "
@@ -502,6 +523,8 @@ CLASSIFY_SYSTEM_PROMPT = (
     "- 'what tariffs does Octopus offer' -> general (asking about products in general, not switching)\n"
     "- 'what's my balance' -> account_specific\n"
     "- 'how do I read my meter and what does it show' -> general\n"
+    "- 'Octopus overcharged me on my last bill, I want to complain' -> dispute (about the real account)\n"
+    "- 'I have a complaint about the tariff recommendation this assistant gave me' -> tool_complaint (about this assistant's own output)\n"
     "Always call classify_message exactly once with your result."
 )
 
@@ -946,6 +969,11 @@ def handle_message(message: str, history: Sequence[Turn] = (), *,
         return Redirect("account_specific").to_dict()
     if classification.category == "dispute":
         return Redirect("dispute").to_dict()
+    if classification.category == "tool_complaint":
+        # Same public reason as a real-account dispute (it's an equally permanent
+        # boundary, never logged either), but a different, complaint-acknowledging
+        # text -- this assistant's own prior output, not the customer's real account.
+        return Redirect("dispute", text=TOOL_COMPLAINT_REDIRECT_TEXT).to_dict()
     if classification.category == "off_topic":
         # Same public shape as a content gap, but never logged: it isn't a
         # real gap in Octopus's help content, just an unrelated request.
